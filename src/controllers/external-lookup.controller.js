@@ -12,7 +12,8 @@ function createExternalLookupController({
   getExpiryRefreshDays,
   getResponseMessageOverrides,
   applyMessageOverride,
-  send
+  send,
+  getDefaultProvider
 }) {
   function expiredDocuments(payload) {
     const result = payload?.data?.result || payload?.result || {};
@@ -34,6 +35,9 @@ function createExternalLookupController({
         return send(res, 400, applyMessageOverride(JSON.stringify({ success: false, message: 'Invalid registration number', message_code: 'INVALID_INPUT', charged: false }), await getResponseMessageOverrides()));
       }
       await finalizeUsage(key.usageId, { vehicle });
+      const provider = await getDefaultProvider();
+      // Reuse a fresh record regardless of which provider originally saved it.
+      // Otherwise a provider setting change can trigger an unnecessary live call.
       const [cached] = await pool.query('SELECT * FROM vehicle_cache WHERE vehicle=? ORDER BY fetched_at DESC LIMIT 1', [vehicle]);
       const entry = cached[0];
       let cachedPayload = null;
@@ -52,7 +56,7 @@ function createExternalLookupController({
         const payload = applyMessageOverride(JSON.stringify(Object.assign(cachedPayload, { _cache: { source: 'mysql', provider: entry.provider } })), await getResponseMessageOverrides());
         return send(res, Number(cachedPayload.status_code) || 200, await addExternalUsage(payload, key));
       }
-      const queued = await queueProviderLookup(vehicle);
+      const queued = await queueProviderLookup(vehicle, provider);
       let result;
       try {
         result = await Promise.race([
@@ -67,7 +71,7 @@ function createExternalLookupController({
         await finalizeUsage(key.usageId, { vehicle, source: 'gateway', statusCode: error.status || 503, cacheHit: 0 });
         return send(res, error.status || 503, applyMessageOverride(JSON.stringify({ success: false, message: error.message, message_code: error.code || 'QUEUE_FAILED', charged: false }), await getResponseMessageOverrides()));
       }
-      const resultSource = result.fromCache ? 'mysql' : 'way2api';
+      const resultSource = result.fromCache ? 'mysql' : (result.provider || provider);
       await finalizeUsage(key.usageId, { vehicle, source: resultSource, statusCode: result.status, cacheHit: result.fromCache ? 1 : 0 });
       try { await auditExternal(req, key.row, 'external_vehicle_searched', vehicle, { source: resultSource, usageId: key.usageId, statusCode: result.status, queue_joined: queued.joined }); }
       catch (error) { console.error('External audit logging failed:', error.code || 'ERROR', error.message); }

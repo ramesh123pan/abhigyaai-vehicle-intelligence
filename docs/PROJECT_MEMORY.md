@@ -352,3 +352,8 @@ Verification: `node --check server.js` and `node --check app.js` passed; the ver
 # User guide page — 2026-10-01
 
 Added the authenticated shared-shell `/user-guide` route and Vehicle Services menu entry. The page explains application search, MySQL cache-first behavior, Redis/BullMQ single-flight concurrency, API Usage source interpretation, API keys, quotas/top-ups, errors, and local testing. `node --check app.js`, `node --check server.js`, and `git diff --check` passed. Browser navigation and authenticated visual verification remain pending; no server restart was performed for this documentation/UI-only update.
+
+# Way2API RC Lite endpoint — 2026-10-06
+
+Way2API internal and queued RC requests now use `POST /api/v1/rc/lite` with the existing Bearer authentication and `rc_number` body. Response normalization, charge-aware retries, and cache behavior remain unchanged. Syntax, diff, and live server checks were performed after the update.
+The shared top bar now shows the configured default provider next to the current-day API-call count. Static client update; no server restart is required. Browser verification should confirm the label after authenticated dashboard refresh.

@@ -89,7 +89,7 @@ async function initDatabase() {
     PRIMARY KEY (id), INDEX idx_audit_created (created_at), INDEX idx_audit_admin (admin_id)
   )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (setting_key VARCHAR(80) NOT NULL PRIMARY KEY, setting_value TEXT NULL, updated_by BIGINT UNSIGNED NULL, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
-  await pool.query("INSERT IGNORE INTO app_settings(setting_key,setting_value) VALUES ('puccRefreshDays','7'),('insuranceRefreshDays','7'),('registrationRefreshDays','7'),('responseMessageOverrides',?)", [JSON.stringify({ OK:'Vehicle details are ready.', INVALID_INPUT:'Please check the vehicle registration number and try again.', REQUEST_FAILED:'We could not complete this request right now. Please try again shortly.', PROVIDER_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again shortly.', INTERNAL_ERROR:'We could not complete this request right now. Please try again shortly.', VERIFICATION_FAILED:'Vehicle verification could not be completed.', NO_RECORD_FOUND:'No vehicle record was found for this registration.', SOURCE_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again later.', LOOKUP_QUEUED:'Your request is being processed. Please try again shortly.', QUEUE_FULL:'Too many requests are being processed. Please try again shortly.', INVALID_API_KEY:'The supplied access key is not valid.', MISSING_API_KEY:'An access key is required.', RATE_LIMITED:'Request limit reached. Please try again later.' })]);
+  await pool.query("INSERT IGNORE INTO app_settings(setting_key,setting_value) VALUES ('puccRefreshDays','7'),('insuranceRefreshDays','7'),('registrationRefreshDays','7'),('defaultProvider','way2api'),('responseMessageOverrides',?)", [JSON.stringify({ OK:'Vehicle details are ready.', INVALID_INPUT:'Please check the vehicle registration number and try again.', REQUEST_FAILED:'We could not complete this request right now. Please try again shortly.', PROVIDER_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again shortly.', INTERNAL_ERROR:'We could not complete this request right now. Please try again shortly.', VERIFICATION_FAILED:'Vehicle verification could not be completed.', NO_RECORD_FOUND:'No vehicle record was found for this registration.', SOURCE_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again later.', LOOKUP_QUEUED:'Your request is being processed. Please try again shortly.', QUEUE_FULL:'Too many requests are being processed. Please try again shortly.', INVALID_API_KEY:'The supplied access key is not valid.', MISSING_API_KEY:'An access key is required.', RATE_LIMITED:'Request limit reached. Please try again later.' })]);
   await pool.query(`CREATE TABLE IF NOT EXISTS api_plans (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, monthly_call_limit INT NOT NULL DEFAULT 1000, rate_limit_per_minute INT NOT NULL DEFAULT 60, price DECIMAL(12,2) NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id), UNIQUE KEY uq_api_plan_name(name))`);
   await pool.query(`CREATE TABLE IF NOT EXISTS api_usage_logs (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, api_key_id BIGINT UNSIGNED NULL, plan_id BIGINT UNSIGNED NULL, vehicle VARCHAR(20) NULL, endpoint VARCHAR(160) NOT NULL, source VARCHAR(30) NULL, status_code INT NULL, cache_hit TINYINT(1) NOT NULL DEFAULT 0, client_ip VARCHAR(120) NULL, forwarded_for TEXT NULL, user_agent TEXT NULL, device_type VARCHAR(30) NULL, accept_language VARCHAR(255) NULL, referer VARCHAR(500) NULL, request_host VARCHAR(255) NULL, location_status VARCHAR(80) NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id), INDEX idx_usage_created(created_at), INDEX idx_usage_key_month(api_key_id,created_at), INDEX idx_usage_plan_month(plan_id,created_at))`);
   const [usageCols]=await pool.query('SHOW COLUMNS FROM api_usage_logs'); const usageNames=new Set(usageCols.map(x=>x.Field));
@@ -191,7 +191,13 @@ function providerRetryable(payload, status) {
   return payload?.charged === false && (['REQUEST_FAILED','PROVIDER_UNAVAILABLE','INTERNAL_ERROR'].includes(payload?.message_code) || [500,503].includes(Number(status)));
 }
 function queueError(code, message, status=503) { const error = new Error(message); error.code = code; error.status = status; return error; }
-const providerWorker = createProviderWorker({ pool, queueError, providerRetryable, fetchImpl: nativeFetch, providerBaseUrl: process.env.WAY2API_BASE_URL || 'https://app.way2api.com/api/v1', providerApiKey: process.env.WAY2API_API_KEY });
+async function getDefaultProvider() { try { const [[row]] = await pool.query("SELECT setting_value FROM app_settings WHERE setting_key='defaultProvider' LIMIT 1"); const value=String(row?.setting_value||'way2api').toLowerCase(); return ['way2api','lorryinfo','eko'].includes(value) ? value : 'way2api'; } catch { return 'way2api'; } }
+async function getProviderConfig(provider) { const map={way2api:['way2apiBaseUrl','way2apiApiKey'],lorryinfo:['lorryinfoBaseUrl','lorryinfoApiKey'],eko:['ekoBaseUrl','ekoDeveloperKey']},keys=map[provider]; if(!keys)return {}; const [rows]=await pool.query('SELECT setting_key,setting_value FROM app_settings WHERE setting_key IN (?,?)',keys); const saved=Object.fromEntries(rows.map(row=>[row.setting_key,row.setting_value])); const env=provider==='way2api'?{baseUrl:process.env.WAY2API_BASE_URL,apiKey:process.env.WAY2API_API_KEY}:provider==='lorryinfo'?{baseUrl:process.env.LORRYINFO_BASE_URL,apiKey:process.env.LORRYINFO_API_KEY}:{baseUrl:process.env.EKO_BASE_URL,apiKey:process.env.EKO_DEVELOPER_KEY}; return {baseUrl:saved[keys[0]]||env.baseUrl,apiKey:saved[keys[1]]||env.apiKey}; }
+const providerWorker = createProviderWorker({ pool, queueError, providerRetryable, fetchImpl: nativeFetch, getProviderConfig, providers: {
+  way2api: { baseUrl: process.env.WAY2API_BASE_URL || 'https://app.way2api.com/api/v1', apiKey: process.env.WAY2API_API_KEY, path: '/rc/lite', body: vehicle => ({ rc_number: vehicle }), headers: key => ({ Authorization: `Bearer ${key}` }) },
+  lorryinfo: { baseUrl: process.env.LORRYINFO_BASE_URL || 'https://api.lorryinfo.com/api/v1', apiKey: process.env.LORRYINFO_API_KEY, path: '/RCbyNumber_1', body: vehicle => ({ vehiclenumber: vehicle }), headers: key => ({ 'x-api-key': key }) },
+  eko: { baseUrl: process.env.EKO_BASE_URL || 'https://staging.eko.in/ekoapi/v3', apiKey: process.env.EKO_DEVELOPER_KEY, path: '/tools/kyc/vehicle-rc', prepare: async vehicle => { const timestamp = String(Date.now()), accessKey = process.env.EKO_ACCESS_KEY || '', encodedAccessKey = Buffer.from(accessKey, 'utf8').toString('base64'), digest = crypto.createHmac('sha256', encodedAccessKey).update(timestamp, 'utf8').digest('base64'); return { headers: { 'Content-Type': process.env.EKO_CONTENT_TYPE || 'application/json', developer_key: process.env.EKO_DEVELOPER_KEY, 'secret-key': digest, 'secret-key-timestamp': timestamp }, body: { initiator_id: process.env.EKO_INITIATOR_ID, client_ref_id: `vdesk-${Date.now()}`.slice(0, 20), vehicle_number: vehicle } }; }, normalize: payload => ({ status: payload.status === 0 ? 'SUCCESS' : 'FAILED', status_code: payload.status === 0 ? 200 : 422, charged: payload.status === 0, success: payload.status === 0, message: payload.message || (payload.status === 0 ? 'Vehicle details are ready.' : 'Vehicle verification failed.'), message_code: payload.status === 0 ? 'OK' : 'VERIFICATION_FAILED', order_id: payload.data?.reference_id || null, data: payload.data || payload }) }
+} });
 const vehicleRepository = createVehicleRepository(pool);
 const usageRepository = createUsageRepository(pool);
 const vehicleController = createVehicleController({ repository: vehicleRepository, send, audit });
@@ -224,7 +230,7 @@ async function initExternalQueue() {
         const result = await runProviderJob(job.data);
         return { status: result.status, text: result.text, attempt: attempt + 1 };
       } catch (error) {
-        if (error.code !== 'WAY2API_TRANSIENT' || attempt === 2 || Date.now() - started > queueDeadlineMs) throw error;
+        if (!String(error.code || '').endsWith('_TRANSIENT') || attempt === 2 || Date.now() - started > queueDeadlineMs) throw error;
         await new Promise(resolve => setTimeout(resolve, Math.min(8000, 1000 * (2 ** attempt) + Math.floor(Math.random() * 500))));
       }
     }
@@ -232,8 +238,8 @@ async function initExternalQueue() {
   externalWorker.on('failed', (job, error) => console.error('External queue job failed:', job?.id, error.code || error.message));
   console.log('External queue: Redis/BullMQ worker enabled');
 }
-async function queueProviderLookup(vehicle) {
-  const key = `way2api:${vehicle}`;
+async function queueProviderLookup(vehicle, provider) {
+  const key = `${provider}:${vehicle}`;
   if (localFlights.has(key)) return { promise: localFlights.get(key), joined: true };
   if (externalQueue) {
     const lockKey = `vdesk:singleflight:${key}`;
@@ -245,8 +251,8 @@ async function queueProviderLookup(vehicle) {
       const waitForExisting = (async () => {
         const deadline = Date.now() + queueWaitMs;
         while (Date.now() < deadline) {
-          const [rows] = await pool.query('SELECT response_json FROM vehicle_cache WHERE vehicle=? ORDER BY fetched_at DESC LIMIT 1', [vehicle]);
-          if (rows[0]) return { status: 200, text: rows[0].response_json, fromCache: true };
+          const [rows] = await pool.query('SELECT response_json,provider FROM vehicle_cache WHERE vehicle=? AND provider=? ORDER BY fetched_at DESC LIMIT 1', [vehicle, provider]);
+          if (rows[0]) return { status: 200, text: rows[0].response_json, fromCache: true, provider: rows[0].provider };
           await new Promise(resolve => setTimeout(resolve, 250));
         }
         throw queueError('LOOKUP_QUEUED', 'Lookup is still processing', 202);
@@ -258,7 +264,7 @@ async function queueProviderLookup(vehicle) {
       await redisConnection.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, lockKey, lockToken);
       throw queueError('QUEUE_FULL', 'Lookup queue is temporarily full', 503);
     }
-    const job = await externalQueue.add('rc-lookup', { vehicle, jobId: crypto.randomUUID() }, { jobId: crypto.randomUUID(), removeOnComplete: 100, removeOnFail: 100, attempts: 1 });
+    const job = await externalQueue.add('rc-lookup', { vehicle, provider, jobId: crypto.randomUUID() }, { jobId: crypto.randomUUID(), removeOnComplete: 100, removeOnFail: 100, attempts: 1 });
     const resultPromise = job.waitUntilFinished(externalQueueEvents, queueDeadlineMs).finally(async () => {
       externalQueueEvents.removeAllListeners(`completed:${job.id}`);
       try { await redisConnection.eval("if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end", 1, lockKey, lockToken); } catch (error) { console.error('Redis single-flight unlock failed:', error.message); }
@@ -266,12 +272,13 @@ async function queueProviderLookup(vehicle) {
     return { promise: resultPromise, joined: false, jobId: job.id };
   }
   if (localFlights.size >= 100) throw queueError('QUEUE_FULL', 'Lookup queue is temporarily full', 503);
-  const promise = (async () => { for (let attempt = 0; attempt <= 2; attempt++) { try { return await runProviderJob({vehicle, jobId:crypto.randomUUID()}); } catch (error) { if (error.code !== 'WAY2API_TRANSIENT' || attempt === 2) throw error; await new Promise(resolve => setTimeout(resolve, Math.min(8000, 1000 * (2 ** attempt) + Math.floor(Math.random() * 500)))); } } })();
+  const jobId = crypto.randomUUID();
+  const promise = (async () => { for (let attempt = 0; attempt <= 2; attempt++) { try { return await runProviderJob({vehicle, provider, jobId}); } catch (error) { if (!String(error.code || '').endsWith('_TRANSIENT') || attempt === 2) throw error; await new Promise(resolve => setTimeout(resolve, Math.min(8000, 1000 * (2 ** attempt) + Math.floor(Math.random() * 500)))); } } })();
   localFlights.set(key, promise); promise.finally(() => localFlights.delete(key)).catch(() => {});
-  return { promise, joined: false };
+  return { promise, joined: false, jobId };
 }
 function queueResponse(status, body) { return { status, body: JSON.stringify(body) }; }
-const externalLookupController = createExternalLookupController({ externalKey, validRegistration, pool, cacheTtlMs: CACHE_TTL_MS, queueProviderLookup, queueWaitMs, queueError, finalizeUsage, auditExternal, addExternalUsage, getExpiryRefreshDays, getResponseMessageOverrides, applyMessageOverride, send });
+const externalLookupController = createExternalLookupController({ externalKey, validRegistration, pool, cacheTtlMs: CACHE_TTL_MS, queueProviderLookup, queueWaitMs, queueError, finalizeUsage, auditExternal, addExternalUsage, getExpiryRefreshDays, getResponseMessageOverrides, applyMessageOverride, send, getDefaultProvider });
 const server = http.createServer((req, res) => {
   if (shuttingDown) return jsonError(res, 503, 'Server is shutting down', 'SERVER_SHUTTING_DOWN');
   applyRequestTimeout(req, res, requestTimeoutMs, () => jsonError(res, 408, 'Request timed out', 'REQUEST_TIMEOUT'));

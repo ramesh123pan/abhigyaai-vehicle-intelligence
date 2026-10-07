@@ -24,9 +24,9 @@ Redis is a performance component, not the source of truth. MySQL remains authori
 
 ## 2. Provider facts that drive the design
 
-Way2API documents a limit of 5 RC verification requests per minute and 100 per day, with HTTP 429 and `Retry-After` when the limit is exceeded. It recommends backing off instead of tight retry loops. Successful verifications are charged and failed verifications are not charged. See [Way2API rate limits](https://app.way2api.com/documentation/vehicle-rc/rate-limits).
+Way2API documents a limit of 5 RC Lite requests per minute and 100 per day, with HTTP 429 and `Retry-After` when the limit is exceeded. It recommends backing off instead of tight retry loops. Successful verifications are charged and failed verifications are not charged. See [Way2API RC Lite rate limits](https://app.way2api.com/documentation/vehicle-rc-lite/rate-limits).
 
-The integration must branch on `message_code` and `charged`, not HTTP status alone. In particular, `REQUEST_FAILED`, `RATE_LIMITED`, `INTERNAL_ERROR`, and `PROVIDER_UNAVAILABLE` are non-charged failures; `VERIFICATION_FAILED`, `NO_RECORD_FOUND`, `PROVIDER_NO_RESPONSE`, and `SOURCE_UNAVAILABLE` can be charged. See [Way2API error codes](https://app.way2api.com/documentation/vehicle-rc/errors).
+The integration must branch on `message_code` and `charged`, not HTTP status alone. In particular, `REQUEST_FAILED`, `RATE_LIMITED`, `INTERNAL_ERROR`, and `PROVIDER_UNAVAILABLE` are non-charged failures; `VERIFICATION_FAILED`, `NO_RECORD_FOUND`, `PROVIDER_NO_RESPONSE`, and `SOURCE_UNAVAILABLE` can be charged. See [Way2API RC Lite error codes](https://app.way2api.com/documentation/vehicle-rc-lite/errors).
 
 ## 3. End-to-end request flow
 
@@ -34,6 +34,8 @@ The integration must branch on `message_code` and `charged`, not HTTP status alo
 2. Authenticate the external API key and check the caller's application quota.
 3. Read the MySQL vehicle cache.
 4. If a fresh cache entry exists, return it immediately and do not enqueue a provider job.
+
+The cache lookup is provider-agnostic: a fresh record returned by Way2API is reusable even if the configured fallback provider is different. The response still identifies the original cache provider in `_cache.provider`.
 5. If no usable cache entry exists, acquire a Redis single-flight lock keyed by normalized RC and provider.
 6. If another request already owns that key, join its job and wait briefly for the same result; never start a second Way2API call for the same RC.
 7. If this request owns the key, create one durable `provider_jobs` record and enqueue one Redis job.
