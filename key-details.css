@@ -37,3 +37,23 @@
 @media(max-width:1050px){.key-content .cards{grid-template-columns:repeat(3,1fr)}}@media(max-width:850px){.key-content .cards{grid-template-columns:1fr 1fr}}
 @media(max-width:550px){.key-content .cards{grid-template-columns:1fr}}
 @media(max-width:650px){.key-content .section-heading{display:block}.key-content .inline-actions{justify-content:flex-start;margin-top:14px}.key-content #exportMessage{text-align:left}}
+
+/* Dense, responsive detail view and request-history navigation. */
+.key-content .cards{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.key-content .metric{min-width:0;border:0;border-radius:16px;box-shadow:0 10px 24px rgba(25,48,85,.08);padding:18px;background:linear-gradient(135deg,#eafbf6,#d7f5eb);color:#123b36}
+.key-content .metric:first-child{background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff}
+.key-content .metric:nth-child(3){background:linear-gradient(135deg,#f3e8ff,#e9d5ff);color:#4c1d95}
+.key-content .metric:nth-child(4){background:linear-gradient(135deg,#fff5df,#ffebbf);color:#713f12}
+.key-content .metric:nth-child(5){background:linear-gradient(135deg,#e0f2fe,#dbeafe);color:#123b66}
+.key-content .metric strong{font-size:clamp(20px,2vw,28px);overflow-wrap:anywhere}
+.key-content .request-history-card .table-wrap{border:1px solid #e2e8f2;border-radius:12px;background:#fff;overscroll-behavior-x:contain;scrollbar-width:thin}
+.key-content .request-history-card .table-wrap table{min-width:1500px}
+.key-content .history-toolbar{display:grid;grid-template-columns:auto minmax(180px,1fr) auto}
+.key-content .history-toolbar input{max-width:none;width:100%;box-sizing:border-box}
+.key-content .key-history-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid #edf1f7;color:#64748b}
+.key-content .key-history-pagination nav{max-width:100%;overflow-x:auto}
+.key-content .key-history-pagination .pagination{flex-wrap:nowrap;gap:.25rem}
+.key-content .key-history-pagination .page-link{min-width:36px;min-height:34px}
+@media(max-width:1050px){.key-content .cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.key-content .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.key-content .metric{padding:15px}.key-content .history-toolbar{grid-template-columns:1fr}.key-content #historyCount{margin-left:0}.key-content .request-history-card .section-heading{display:flex;flex-wrap:wrap}.key-content .inline-actions{margin-top:0}}
+@media(max-width:380px){.key-content .cards{grid-template-columns:1fr}}

@@ -37,7 +37,7 @@ if (fs.existsSync(envPath)) for (const line of fs.readFileSync(envPath, 'utf8').
 }
 
 const port = runtime.port;
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const CACHE_TTL_MS = runtime.cacheTtlMs;
 const REFRESH_COOLDOWN_MS = runtime.refreshCooldownMs;
 const sessions = new Map();
@@ -82,6 +82,7 @@ async function initDatabase() {
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id), UNIQUE KEY uq_admin_email (email)
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS password_reset_tokens (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, admin_id BIGINT UNSIGNED NOT NULL, token_hash CHAR(64) NOT NULL, expires_at DATETIME NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id), UNIQUE KEY uq_reset_token(token_hash), INDEX idx_reset_admin(admin_id), INDEX idx_reset_expiry(expires_at))`);
   const [adminCols]=await pool.query('SHOW COLUMNS FROM admins'); if(!adminCols.some(x=>x.Field==='avatar_url'))await pool.query('ALTER TABLE admins ADD COLUMN avatar_url LONGTEXT NULL');
   await pool.query(`CREATE TABLE IF NOT EXISTS audit_logs (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, admin_id BIGINT UNSIGNED NULL, action VARCHAR(80) NOT NULL,
@@ -89,7 +90,7 @@ async function initDatabase() {
     PRIMARY KEY (id), INDEX idx_audit_created (created_at), INDEX idx_audit_admin (admin_id)
   )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (setting_key VARCHAR(80) NOT NULL PRIMARY KEY, setting_value TEXT NULL, updated_by BIGINT UNSIGNED NULL, updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)`);
-  await pool.query("INSERT IGNORE INTO app_settings(setting_key,setting_value) VALUES ('puccRefreshDays','7'),('insuranceRefreshDays','7'),('registrationRefreshDays','7'),('defaultProvider','way2api'),('responseMessageOverrides',?)", [JSON.stringify({ OK:'Vehicle details are ready.', INVALID_INPUT:'Please check the vehicle registration number and try again.', REQUEST_FAILED:'We could not complete this request right now. Please try again shortly.', PROVIDER_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again shortly.', INTERNAL_ERROR:'We could not complete this request right now. Please try again shortly.', VERIFICATION_FAILED:'Vehicle verification could not be completed.', NO_RECORD_FOUND:'No vehicle record was found for this registration.', SOURCE_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again later.', LOOKUP_QUEUED:'Your request is being processed. Please try again shortly.', QUEUE_FULL:'Too many requests are being processed. Please try again shortly.', INVALID_API_KEY:'The supplied access key is not valid.', MISSING_API_KEY:'An access key is required.', RATE_LIMITED:'Request limit reached. Please try again later.' })]);
+  await pool.query("INSERT IGNORE INTO app_settings(setting_key,setting_value) VALUES ('puccRefreshDays','7'),('insuranceRefreshDays','7'),('registrationRefreshDays','7'),('defaultProvider','way2api'),('way2apiRcEndpoint','/rc/verify'),('responseMessageOverrides',?)", [JSON.stringify({ OK:'Vehicle details are ready.', INVALID_INPUT:'Please check the vehicle registration number and try again.', REQUEST_FAILED:'We could not complete this request right now. Please try again shortly.', PROVIDER_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again shortly.', INTERNAL_ERROR:'We could not complete this request right now. Please try again shortly.', VERIFICATION_FAILED:'Vehicle verification could not be completed.', NO_RECORD_FOUND:'No vehicle record was found for this registration.', SOURCE_UNAVAILABLE:'Vehicle information is temporarily unavailable. Please try again later.', LOOKUP_QUEUED:'Your request is being processed. Please try again shortly.', QUEUE_FULL:'Too many requests are being processed. Please try again shortly.', INVALID_API_KEY:'The supplied access key is not valid.', MISSING_API_KEY:'An access key is required.', RATE_LIMITED:'Request limit reached. Please try again later.' })]);
   await pool.query(`CREATE TABLE IF NOT EXISTS api_plans (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, name VARCHAR(100) NOT NULL, monthly_call_limit INT NOT NULL DEFAULT 1000, rate_limit_per_minute INT NOT NULL DEFAULT 60, price DECIMAL(12,2) NOT NULL DEFAULT 0, active TINYINT(1) NOT NULL DEFAULT 1, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id), UNIQUE KEY uq_api_plan_name(name))`);
   await pool.query(`CREATE TABLE IF NOT EXISTS api_usage_logs (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, api_key_id BIGINT UNSIGNED NULL, plan_id BIGINT UNSIGNED NULL, vehicle VARCHAR(20) NULL, endpoint VARCHAR(160) NOT NULL, source VARCHAR(30) NULL, status_code INT NULL, cache_hit TINYINT(1) NOT NULL DEFAULT 0, client_ip VARCHAR(120) NULL, forwarded_for TEXT NULL, user_agent TEXT NULL, device_type VARCHAR(30) NULL, accept_language VARCHAR(255) NULL, referer VARCHAR(500) NULL, request_host VARCHAR(255) NULL, location_status VARCHAR(80) NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(id), INDEX idx_usage_created(created_at), INDEX idx_usage_key_month(api_key_id,created_at), INDEX idx_usage_plan_month(plan_id,created_at))`);
   const [usageCols]=await pool.query('SHOW COLUMNS FROM api_usage_logs'); const usageNames=new Set(usageCols.map(x=>x.Field));
@@ -192,7 +193,7 @@ function providerRetryable(payload, status) {
 }
 function queueError(code, message, status=503) { const error = new Error(message); error.code = code; error.status = status; return error; }
 async function getDefaultProvider() { try { const [[row]] = await pool.query("SELECT setting_value FROM app_settings WHERE setting_key='defaultProvider' LIMIT 1"); const value=String(row?.setting_value||'way2api').toLowerCase(); return ['way2api','lorryinfo','eko'].includes(value) ? value : 'way2api'; } catch { return 'way2api'; } }
-async function getProviderConfig(provider) { const map={way2api:['way2apiBaseUrl','way2apiApiKey'],lorryinfo:['lorryinfoBaseUrl','lorryinfoApiKey'],eko:['ekoBaseUrl','ekoDeveloperKey']},keys=map[provider]; if(!keys)return {}; const [rows]=await pool.query('SELECT setting_key,setting_value FROM app_settings WHERE setting_key IN (?,?)',keys); const saved=Object.fromEntries(rows.map(row=>[row.setting_key,row.setting_value])); const env=provider==='way2api'?{baseUrl:process.env.WAY2API_BASE_URL,apiKey:process.env.WAY2API_API_KEY}:provider==='lorryinfo'?{baseUrl:process.env.LORRYINFO_BASE_URL,apiKey:process.env.LORRYINFO_API_KEY}:{baseUrl:process.env.EKO_BASE_URL,apiKey:process.env.EKO_DEVELOPER_KEY}; return {baseUrl:saved[keys[0]]||env.baseUrl,apiKey:saved[keys[1]]||env.apiKey}; }
+async function getProviderConfig(provider) { const map={way2api:['way2apiBaseUrl','way2apiApiKey','way2apiRcEndpoint'],lorryinfo:['lorryinfoBaseUrl','lorryinfoApiKey'],eko:['ekoBaseUrl','ekoDeveloperKey']},keys=map[provider]; if(!keys)return {}; const [rows]=await pool.query(`SELECT setting_key,setting_value FROM app_settings WHERE setting_key IN (${keys.map(()=>'?').join(',')})`,keys); const saved=Object.fromEntries(rows.map(row=>[row.setting_key,row.setting_value])); const env=provider==='way2api'?{baseUrl:process.env.WAY2API_BASE_URL,apiKey:process.env.WAY2API_API_KEY,path:process.env.WAY2API_RC_ENDPOINT||'/rc/verify'}:provider==='lorryinfo'?{baseUrl:process.env.LORRYINFO_BASE_URL,apiKey:process.env.LORRYINFO_API_KEY}:{baseUrl:process.env.EKO_BASE_URL,apiKey:process.env.EKO_DEVELOPER_KEY}; return {baseUrl:saved[keys[0]]||env.baseUrl,apiKey:saved[keys[1]]||env.apiKey,...(provider==='way2api'?{path:saved.way2apiRcEndpoint||env.path}: {})}; }
 const providerWorker = createProviderWorker({ pool, queueError, providerRetryable, fetchImpl: nativeFetch, getProviderConfig, providers: {
   way2api: { baseUrl: process.env.WAY2API_BASE_URL || 'https://app.way2api.com/api/v1', apiKey: process.env.WAY2API_API_KEY, path: '/rc/lite', body: vehicle => ({ rc_number: vehicle }), headers: key => ({ Authorization: `Bearer ${key}` }) },
   lorryinfo: { baseUrl: process.env.LORRYINFO_BASE_URL || 'https://api.lorryinfo.com/api/v1', apiKey: process.env.LORRYINFO_API_KEY, path: '/RCbyNumber_1', body: vehicle => ({ vehiclenumber: vehicle }), headers: key => ({ 'x-api-key': key }) },
@@ -201,7 +202,7 @@ const providerWorker = createProviderWorker({ pool, queueError, providerRetryabl
 const vehicleRepository = createVehicleRepository(pool);
 const usageRepository = createUsageRepository(pool);
 const vehicleController = createVehicleController({ repository: vehicleRepository, send, audit });
-const authController = createAuthController({ pool, readJson, normalizeEmail, validEmail, verifyPassword, createSessionCookie: session => sessionCookie(session), sessionTtl, currentSession, audit, send });
+const authController = createAuthController({ pool, readJson, normalizeEmail, validEmail, verifyPassword, hashPassword, createSessionCookie: (session, ttl) => createSessionCookie(session, sessionSecret, ttl || sessionTtl), sessionTtl, currentSession, audit, send });
 const adminController = createAdminController({ pool, readJson, emailDnsError, validPhone, hashPassword, normalizeEmail, audit, send });
 const planController = createPlanController({ pool, readJson, send });
 const profileController = createProfileController({ pool, readJson, currentSession, validEmail, hashPassword, verifyPassword, audit, send });
@@ -288,6 +289,8 @@ const server = http.createServer((req, res) => {
   // Controller dispatch is kept ahead of the legacy blocks below during the final cleanup.
   if (req.method === 'GET' && req.url === '/api/auth/me') { authController.session(req, res); return; }
   if (req.method === 'POST' && req.url === '/api/auth/login') { authController.login(req, res); return; }
+  if (req.method === 'POST' && req.url === '/api/auth/request-reset') { authController.requestReset(req, res); return; }
+  if (req.method === 'POST' && req.url === '/api/auth/reset-password') { authController.resetPassword(req, res); return; }
   if (req.method === 'POST' && req.url === '/api/auth/logout') { authController.logout(req, res); return; }
   if (req.method === 'POST' && req.url === '/api/admins') { if (!protectedApi(req, res)) return; adminController.create(req, res); return; }
   if (req.method === 'GET' && req.url === '/api/admins') { if (!protectedApi(req, res)) return; adminController.list(req, res); return; }
@@ -328,7 +331,7 @@ const server = http.createServer((req, res) => {
   const keyPath = req.url.match(/^\/key=(\d+)\/?(?:\?.*)?$/); if (req.method === 'GET' && keyPath) { res.writeHead(302, { Location: `/plan/${keyPath[1]}` }); res.end(); return; }
   const cleanPath = req.url.split('?')[0];
   const isPage = !path.extname(cleanPath) || cleanPath.endsWith('.html');
-  if(req.method==='GET' && isPage && cleanPath!=='/login' && cleanPath!=='/login.html' && !authenticated(req)) {
+  if(req.method==='GET' && isPage && cleanPath!=='/login' && cleanPath!=='/login.html' && cleanPath!=='/case-study.html' && !authenticated(req)) {
     res.writeHead(302,{'Location':'/login?returnTo='+encodeURIComponent(req.url),'Cache-Control':'no-store'});res.end();return;
   }
   if(req.method==='GET' && (cleanPath==='/login'||cleanPath==='/login.html')) {

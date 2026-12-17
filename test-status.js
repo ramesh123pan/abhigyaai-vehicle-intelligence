@@ -12,5 +12,5 @@
     document.querySelector('#pageLabel')?.replaceChildren(document.createTextNode('Test Status'));document.querySelector('#pageTitle')?.replaceChildren(document.createTextNode('Test Status'));
   }
   const deferRender=()=>window.setTimeout(render,0);
-  window.addEventListener('hashchange',deferRender);window.addEventListener('pageshow',deferRender);document.addEventListener('DOMContentLoaded',deferRender);deferRender();
+  window.addEventListener('hashchange',deferRender);window.addEventListener('pageshow',deferRender);window.addEventListener('app:routechange',deferRender);window.addEventListener('popstate',deferRender);document.addEventListener('DOMContentLoaded',deferRender);deferRender();
 })();

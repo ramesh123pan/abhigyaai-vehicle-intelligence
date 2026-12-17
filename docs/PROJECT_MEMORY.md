@@ -1,123 +1,72 @@
 # Vehicle Desk — Project Memory
-
+## Business case study — 2026-10-12
+Prepared a business-facing case study for Business Xpansion Technologies in `case-study-business-xpansion-technologies.md` and the editable Word artifact `Business-Xpansion-Technologies-AbhigyaAI-Case-Study.docx`. It is based on the current project profile, architecture, external API contract, tests, deployment notes, and implementation structure. Added evidence-based stat graphics and an architecture flow graphic. The document intentionally separates verified capabilities from environment-dependent next steps and excludes secrets.
+Added `case-study.html` as a responsive presentation page. It is intentionally public at `/case-study.html`; the shared application shell and APIs remain protected by the existing auth guard. The page uses representative product-view mockups until approved production screenshots are supplied.
+Added more documented operational stats to the HTML case study. Live browser verification captured the case-study page and the real login screen; no admin credentials were entered, so authenticated dashboard screenshots remain pending.
+On 2026-10-13, the already-open authenticated production workspace was captured for Dashboard, API Usage, and Plan Management. The case-study HTML was corrected to remove changing database counts and the production-workspace snapshot section. It now highlights the verified 80% cache-served ratio in the post-fix five-request run and gives explicit formulas for calculating time saved, efficiency improvement, and ROI. Permanent HTML screenshot embedding still requires saved image files from the captured screens.
+The case-study narrative was further corrected to focus on user benefit rather than system configuration. It now uses clearly labeled pilot projections: 15% efficiency improvement, 20% manual-time saving, and 10–15% ROI uplift, with validation caveats and role-specific benefits for operations, petrol pumps/fleets, and government/compliance teams.
+On 2026-10-13, supplied screenshots in `Screenshot/` were added to the HTML case study as real product evidence. Three non-destructive SVG laptop frames now present Dashboard, PUCC Monitoring, and Vehicle Details captures without replacing or altering the source PNG files. The case-study evidence section no longer contains the temporary mock screenshot frame.
+Follow-up on 2026-10-13: nested screenshot references were corrected by adding space-free copies under `Screenshot/assets/`, because the local static server returned 404 for the original filenames with spaces when referenced from SVG. Added the supplied Insurance Expiry asset and laptop composite. The hero visual now uses the real Dashboard composite instead of the former illustrative mockup. Direct HTTP checks for the HTML, source assets, and composites returned 200.
+Final image fix on 2026-10-13: regenerated all four laptop composites as self-contained SVGs with the source PNG pixels embedded as `data:image/png;base64,...`. The composites no longer depend on nested external image paths, eliminating the browser rendering failure caused by empty SVG shells.
 ## Modular refactor — 2026-09-28
-
 Started a safe staged refactor. Runtime configuration, database infrastructure, signed-session security, and vehicle domain validation/expiry normalization now live under `src/` and are imported by `server.js`. The large route implementation remains in `server.js` until route/controller/repository/worker extraction is completed and verified.
-
 Request timeout/body-limit handling, authentication guarding, error response formatting, and liveness/readiness route handling are now also extracted under `src/middleware` and `src/routes` and wired into the server.
-
 Vehicle-cache persistence is now extracted to `src/repositories/vehicle.repository.js` and used by records, dashboard, and deletion paths; usage and admin repositories remain to be extracted.
-
 Usage key-detail reads are now extracted to `src/repositories/usage.repository.js`; admin and route/controller extraction remains incomplete.
-
 Saved Vehicles listing and deletion are now handled by `src/controllers/vehicle.controller.js`; the remaining business endpoints still require controller extraction.
-
 Session status and logout are now handled by `src/controllers/auth.controller.js`; login and other business routes remain in the legacy handler pending migration.
-
 Login now dispatches to `src/controllers/auth.controller.js`; the old inline login block has been removed.
-
 Audit listing and event creation now dispatch through `src/controllers/audit.controller.js`; external lookup remains.
-
 Admin creation and listing now dispatch through `src/controllers/admin.controller.js`; admin update/deactivation and other business routes remain in the legacy handler.
-
 Admin update and deactivation now also dispatch through `src/controllers/admin.controller.js`; the admin CRUD group is migrated.
-
 API-plan and top-up-package CRUD now dispatch through `src/controllers/plan.controller.js`; profile/settings, API-key, usage, and external lookup routes remain.
-
 Profile retrieval/update and password changes now dispatch through `src/controllers/profile.controller.js`; settings and other business routes remain.
-
 Protected settings and public branding endpoints now dispatch through `src/controllers/settings.controller.js`; API-key, usage, audit, and external lookup routes remain.
-
 External API-key creation/listing, deactivation, regeneration, and plan assignment now dispatch through `src/controllers/api-key.controller.js`; key update, usage, audit, and external lookup routes remain.
-
 External API-key updates now also dispatch through `src/controllers/api-key.controller.js`; the key lifecycle group is migrated.
-
 Usage summary and daily-count endpoints now dispatch through `src/controllers/usage.controller.js`; audit and external lookup routes remain.
-
 ## Scalability hardening — 2026-09-28
-
 Added bounded request bodies and timeouts, liveness/readiness endpoints, short-lived caching for static JS/CSS, shutdown-aware responses, graceful shutdown of the HTTP server, BullMQ/Redis resources, and MySQL pool, Redis-backed external API rate windows with a local fallback, and signed stateless admin session cookies using `SESSION_SECRET`. The complete architecture and scaling boundary are documented in `ARCHITECTURE.md`. JavaScript syntax, diff checks, and the available test command passed; live checks returned 200 for liveness, readiness, and the root page, and SIGINT shutdown was observed. Redis was configured but unavailable locally, so BullMQ and Redis-rate-window behavior remain unverified. Production must use the same strong `SESSION_SECRET` across all web instances; rotating it invalidates all sessions.
-
 Redis startup now attempts one connection and falls back cleanly when the configured service is unreachable; repeated local Redis connection errors are avoided. This fallback is not suitable for multiple production instances.
-
 Latest verification passed syntax, diff, and available automated tests; live liveness/readiness returned 200 and graceful shutdown completed. Redis and authenticated test credentials were unavailable locally, so distributed and authenticated paths remain unverified.
-
 ## Production deployment — 2026-09-23
-
 CyberPanel Git is attached to `rcvd.xims.au` from the GitHub `main` branch. The MySQL dump was imported into `xims_rcvd`; the server verified the application tables, 5 `vehicle_cache` records, and 2 `admins` records. PM2 process `abhigyaai` is online and serves port 4173. The production `.env` is kept only on the server. A real `WAY2API_API_KEY` still needs to be entered before live provider calls can run.
-
 The public domain initially returned LiteSpeed 404 for `/api/profile` and `/api/plans` because only static files were configured. The vhost was updated with a LiteSpeed proxy processor and `/api/` context to forward requests to Node port 4173. Public API checks now return Node's JSON `401 Authentication required` response when unauthenticated, confirming routing is fixed.
-
 No `.htaccess` is needed for this configuration; the vhost-level proxy is the working route. A standalone rewrite rule without a defined LiteSpeed external app produced 500 and was removed.
-
 Clean login routing is handled by a server-side `login` alias to `login.html` because the current LiteSpeed static setup did not apply `.htaccess` rewrites. The public login URL now returns HTTP 200 with its `returnTo` query preserved.
-
 Imported admin hashes were created with an empty pepper; production login failed while a new pepper was configured. The production pepper was aligned with the imported database and PM2 restarted. Admin password should be changed after successful login.
-
 Clean client routes were missing static aliases on production. Aliases to `index.html` were added for dashboard, vehicle services, admin pages, plans, usage, audit, and settings; direct `/dashboard` and `/pucc` checks return 200.
-
 The route aliases were then removed in favor of the scalable LiteSpeed vhost root proxy to Node port 4173. Node now receives all clean page URLs and API calls, so new routes do not require new server files. Protected pages correctly return 302 to login, while `/login` is served by Node with HTTP 200.
-
 ## Status correction — 2026-09-22
-
 Shared layout update: shared-layout.js composes details with index.html's sidebar/topbar/footer and global styles. shared-account.js is used by both pages for account controls. key-details.css is content-scoped. Authenticated Chrome verification now confirms Test2 data and shared chrome at `/plan/2`; account dropdown opens correctly. Request history exports are real PDF/XLSX files and are exposed as inline icon actions in the section header.
-
 Latest routing change: `/plan/:keyId` is now a separate HTML page (key-details.html, key-details.js, key-details.css). It loads `/api/usage/keys/:id` and cannot run the legacy Dashboard router. Usage links target the new route. Chrome verified old hash-link migration, refresh, sidebar navigation, and Back while signed out after restart. Signed-in content remains unverified. See PROJECT_PROFILE.md for scope and limitations.
-
 Read PROJECT_PROFILE.md for the current requirements and unresolved work. Older browser-route notes below describe the original hash-based implementation, not the desired final routing.
-
 The user requires updates to project Markdown and profile files after each implementation change; AGENTS.md records this workflow.
-
 Request history export update: PDF and Excel actions now live inline in the Request history section heading. They call `/api/usage/keys/:id/export.pdf` or `/export.xlsx`, and the generated files contain the same latest 100 key-scoped rows shown in the table. PDF/XLSX generator checks passed; the last server restart cleared the browser session, so a signed-in browser click test remains pending.
-
 The Request history table now supports client-side search and ascending/descending sorting by vehicle, endpoint, HTTP status, source, and timestamp, with a filtered count.
-
 External request metadata now captures IP, forwarded chain, user-agent, device category, language, referer, host, and privacy-safe location status in `api_usage_logs`; key details and exports show IP/device/location. Existing rows remain blank for fields not previously stored.
-
 Metadata implementation verified by syntax checks and a live port-4173 restart. Geographic lookup is intentionally not performed: public IP location would require a configured provider, while local/private addresses cannot yield a geographic location.
-
 The login page now avoids showing the sign-in form to an active session: the server redirects authenticated `/login` requests, and login.js performs a no-store session check for cached documents.
-
 Key detail routing remains unverified and repeatedly falls back to Dashboard. Multiple route wrappers and the hashchange conversion of `#key=2` to `/key=2` conflict with the detail renderer. Timer patches and server redirects have not demonstrated a complete fix. Do not attribute this to browser caching without evidence.
-
 Plan form saving was verified in-browser after replacing the form `.id` check with `getAttribute('id')`: a hidden input named `id` shadows that property. The test changed Default's limit to 1,100 at that time; this is not a statement of its current database value.
-
 Usage endpoint duplicate-handler removal was implemented. Normal admin searches do not create external API usage rows. External failed requests may retain null vehicle/status fields. Key detail history currently uses only the latest 100 global usage records. Monthly bills and genuine Excel/PDF exports remain unfinished.
-
 Documentation update verification: source and project notes inspected; no runtime fix or server restart performed as part of this documentation update.
-
 ## Purpose
-
 Saved Vehicles now places the master Select all control in the table header. Individual and bulk deletion uses a confirmation prompt that explains the action is recorded; the server audit entry remains `vehicle_deleted` with authenticated admin and timestamp.
-
 Plan page presentation now uses pricing cards; plan creation and editing open in a modal, while Dashboard plan summaries use compact cards.
-
 The metadata insert is isolated from the external lookup response path. If a new metadata column or value fails, the server logs the database error and still serves the vehicle result; the failed metadata row must then be repaired from the logged error.
-
 The external cache/provider response path now treats audit writes as non-blocking too. This prevents an audit-table failure from becoming `External lookup failed`.
-
 Audit ordering was corrected: `api_usage_logs` is finalized first; `audit_logs` is best-effort afterward. This preserves vehicle/status/source/cache fields for successful external cache responses.
-
 External gateway behavior was corrected for charged verification failures: all Way2API response bodies are cached, not only 2xx responses. A 422 charged failure is saved with provider `way2api`, status 422, and cache hit 0; subsequent calls return the cached failure with cache hit 1 instead of charging Way2API again.
-
 The common JSON response helper now preserves a cached charged failure's provider status code, including HTTP 422.
-
 All RC entry points now require the four-digit final registration series before live lookup. `UP16AN0593` and Delhi's `DL3SDV7431` are valid; `UP16AN593` and `UP1A5930` are rejected before provider access. The parser checks the standard two-digit numeric RTO form first, then handles Delhi's alphanumeric zonal RTO format separately.
-
 The validator now also requires a known Indian state/UT prefix, exactly two RTO digits, and one-to-three series letters. `UP1A5930` is rejected before authentication/quota/provider work.
-
 BH-series registrations such as `22BH5021AA` are accepted. Diplomatic and old legacy formats remain blocked until provider-specific support is implemented.
-
 The `/usage` Recent API hits table now supports client-side search, sorting, pagination, and result counts.
-
 The Usage page no longer presents one large card around all content; its dashboard components are visually independent cards/sections.
-
 Key details now requests and renders all metadata for the latest 100 requests, and the detail exports match those columns.
-
 The Usage page Recent API hits table is wrapped in its own independent card, separate from summary cards and the activity chart.
-
 The API key summary table is styled as a separate white card as well.
-
 Usage stat cards were updated to match the Dashboard with colored gradients and type-specific icons; the server was restarted after the style update.
 Dashboard stat and critical vehicle information cards now use their own gradient colors and type-specific icons, with existing values and layout preserved.
 API Usage cards were aligned with the Dashboard surface system so KPI, activity, key-summary, and Recent API hits sections do not appear as nested or uneven cards.
@@ -144,29 +93,17 @@ Fixed horizontal scrolling by constraining the header shell to viewport width mi
 Live measurement confirmed header left/right boundaries; added `overflow-x:hidden` at the document level so only intentionally scrollable tables can overflow locally.
 Added `/api/usage/today` and switched the header pill to the actual current-day request count.
 Fixed Usage Recent API hits initial render so pagination/search metadata columns are applied immediately; toolbar layout is forced below the card heading.
-
 Usage Recent API hits now renders page-size choices and numbered pagination in addition to Previous/Next.
-
 Added delayed reconciliation after initial API data load to preserve the paginated body and enforce separate heading, toolbar, and table blocks.
-
 Prevented the legacy usage column synchronizer from overwriting the paginated Recent API hits renderer. The extra audit columns are intentional; Details is the key navigation action.
-
 Usage pagination now guards against NaN page-size and page values, preventing valid results from being sliced away.
-
 Usage API now returns all request metadata fields needed by the Recent API hits table instead of only the legacy six fields.
-
 Recent API hits now uses fixed proportional columns with wrapped long metadata values to avoid clipped/misaligned columns.
-
 External RC responses expose normalized expiry labels for PUCC, insurance, and registration/fitness dates, making direct printing straightforward.
-
 API Documentation includes the new expiry_status response contract and example.
-
 Official product name: AbhigyaAI Vehicle Intelligence; parent company: Xpansion Technologies.
-
 Vehicle Desk is a local RC/vehicle information dashboard for searching Indian vehicle registration numbers, storing provider responses in MySQL, and serving repeat lookups from a local cache.
-
 ## Runtime
-
 - Workspace: `C:\Users\admin\OneDrive\Documents\ChatGPT\RCLorryinfo`
 - Local URL: `http://127.0.0.1:4173/`
 - Start command: `node server.js`
@@ -177,22 +114,15 @@ Vehicle Desk is a local RC/vehicle information dashboard for searching Indian ve
   - `styles.css` — base styles
   - `.env` — local credentials; never expose or print values
   - `env.example` — safe placeholder template only
-
 ## Environment variables
-
 Provider and database values are read from `.env`.
-
 Admin accounts are stored in the MySQL `admins` table. Admin credentials are not stored in `.env`. The table stores name, unique email, phone, password hash, role, active state, and creation time. `PASSWORD_PEPPER` is optional and may be kept in `.env` as a server-side password-hardening secret.
-
 Do not commit `.env`, API keys, database passwords, password peppers, or passwords.
-
 ## Authentication
-
 - Shared server guard redirects unauthenticated HTML/page requests to `/login?returnTo=...` before rendering the application shell.
 - login.html/login.js are the common standalone sign-in screen, with a validated local return URL.
 - session.js handles expired sessions for both app.js pages and key-details.js pages. There are no inline per-page login forms.
 - Verified login redirect and successful return to authenticated Test2 details in Chrome on 2026-09-22.
-
 - Login endpoint: `POST /api/auth/login` using email and password
 - First-admin setup endpoint: `POST /api/auth/setup` with name, email, phone, and password; works only when the admins table is empty
 - Add-admin endpoint: `POST /api/admins`; requires an authenticated session
@@ -202,27 +132,20 @@ Do not commit `.env`, API keys, database passwords, password peppers, or passwor
 - All `/api/*` routes require an authenticated session.
 - Current access level is `admin`; the session response already includes an access field for future role-based permissions.
 - Admin CRUD is available from the Admin Users page with popup add/edit forms, activate/deactivate actions, and inline validation.
-
 ## Provider behavior
-
 - Way2API is the default provider.
 - Provider selection is intentionally not exposed in the UI.
 - LorryInfo support remains in the server for existing cached records and compatibility.
 - Never display provider API keys or full credentials in the browser.
-
 ## MySQL cache behavior
-
 Table: `vehicle_cache`
-
 - Primary key: `(vehicle, provider)`
 - Stores the complete provider response as JSON.
 - Cache TTL: 30 days.
 - Manual live refresh cooldown: 7 days per vehicle.
 - Normal lookup searches the newest cached record by vehicle, regardless of provider, before making a live request.
 - This prevents duplicate paid calls when the same registration was previously saved by another provider.
-
 ## API routes
-
 - `POST /api/rc-lookup` — cache-first vehicle lookup; supports explicit refresh
 - `GET /api/dashboard` — dashboard totals, critical dates, and up to 50 recent records
 - `GET /api/records` — all unique saved vehicle records for the Saved Vehicles page
@@ -235,9 +158,7 @@ Table: `vehicle_cache`
 - `GET/PUT /api/settings` — business and branding settings
 - `GET /api/v1/external/rc/:registration` (legacy `/api/external/rc/:registration` also accepted) — protected external cache-first RC lookup
 - `POST/GET/PATCH/DELETE /api/external-keys` — create, list, update, and deactivate external API keys
-
 ## Browser routes
-
 - `#dashboard` — dashboard cards, critical dates, recent-records card
 - `#search` — registration lookup and detailed response view
 - `#records` — Saved Vehicles table with search, pagination, and View action
@@ -248,13 +169,9 @@ Table: `vehicle_cache`
 - `#admins` — Admin Users management
 - `#audit` — searchable/sortable Audit Log
 - `#settings` — business and branding settings
-
 ## UI conventions
-
 - Zero remaining calls show Quota exhausted and an Upgrade / Update Plan action. Plan assignment retains monthly usage and does not activate inactive or expired keys.
-
 - Site key details show Site / Postal Address from external_api_keys.application_address, not application_url.
-
 - Light admin-style layout with a fixed dark sidebar.
 - Sidebar width is compact (220px desktop, 190px at smaller widths).
 - Header contains saved-record search and Logout; no duplicate header navigation menu.
@@ -264,11 +181,8 @@ Table: `vehicle_cache`
 - Data tables support searching and sortable column headers; action buttons use icons with tooltips.
 - Saved Vehicle details open in a popup instead of redirecting to Search.
 - Footer uses a full-height layout and stays at the bottom on short pages.
-
 ## Vehicle response normalization
-
 Common fields are mapped from both provider formats, including:
-
 - Registration number
 - Owner and addresses
 - Manufacturer/model
@@ -278,11 +192,8 @@ Common fields are mapped from both provider formats, including:
 - Fitness date
 - PUCC number and PUCC expiry date
 - Status and technical specifications
-
 Provider-specific response JSON is still retained in MySQL for audit/raw-response access.
-
 ## Safe development notes
-
 - Use `apply_patch` for source edits.
 - Do not print `.env` contents.
 - Keep `env.example` limited to placeholders; never copy real credentials into it.
@@ -295,51 +206,28 @@ Provider-specific response JSON is still retained in MySQL for audit/raw-respons
 - Saved Vehicles supports individual and bulk deletion with confirmation. Deletion uses the authenticated `DELETE /api/records/:vehicle` route, removes all provider-cache rows for that registration, and writes `vehicle_deleted` to the audit log.
 - Saved Vehicles keeps the select-all checkbox in a fixed centered first table column, separate from the Registration column, preventing header overlap.
 Plan/top-up executable coverage now verifies selected-key plan assignment and top-up balance/ledger persistence after reload. Invalid plan IDs are rejected. Key-detail responses now include the assigned `plan_id`.
-
 ## Latest local usage-log correction — 2026-09-24
-
 Added `test/TEST_CASES.md`, `test/README.md`, and executable `test/api.test.js` on 2026-09-25. The latest `npm test` run passed 3 tests, skipped 4 authenticated cases because test credentials were not configured, and had 0 failures. Port 4173 was verified listening; no browser verification was performed.
-
 The test suite now reports a rejected test-admin login as the root cause and skips dependent CRUD cases instead of producing cascading 401 failures.
-
 Authenticated test verification completed on 2026-09-25: `npm test` returned 7 passed, 0 skipped, and 0 failed while port 4173 was listening.
-
 Admin CRUD test coverage was expanded to verify invalid-email rejection, name/email/phone/role edits, password update, login with the updated password, and deactivation. The expanded test requires a fresh `npm test` run.
-
 Executable API coverage was expanded for profile/settings validation, audit-event creation, API-key lifecycle, usage/dashboard/records/today endpoints, plan/top-up actions, and external registration validation. On 2026-10-01, `npm test` completed with 3 passed, 8 skipped, and 0 failed; the skips are environment-dependent (port 4173 and test credentials). Browser-only interactions still require browser automation or manual QA.
-
 The 2026-10-01 architecture audit found that the modular `src/` foundation is working but the conversion is not complete. `server.js` still contains duplicate legacy implementations, most importantly external RC lookup and remaining dashboard/auth/business routes. The next implementation step is to extract those handlers and delete the old blocks. Formal versioned migrations, live Redis/multi-instance verification, authenticated integration tests, metrics/alerts, and load testing are also still missing.
-
 The external RC lookup logic was extracted into `src/controllers/external-lookup.controller.js` and placed ahead of the old inline handlers. This changes the active dispatch boundary, but the duplicate old handlers remain in the file and must be removed before the refactor can be called complete. Live provider and Redis behavior remains unverified.
-
 The active request dispatch now routes authentication, admin, plans, profile, settings, API keys, usage, and audit endpoints through the modular controllers before the legacy implementations. Remaining extraction work is the usage-detail/dashboard/records path and deletion of the now-unreachable duplicate blocks.
-
 Dashboard, records listing, and record deletion were added to the active modular vehicle dispatch. `vehicle.repository.js` now supplies dashboard totals; the old dashboard/records code remains below as unreachable cleanup debt.
-
 Usage key detail and PDF/XLSX export now dispatch through `usage-detail.controller.js`, using the usage repository and existing export module. Setup, top-up credit, and external usage summary remain to be extracted before the legacy route blocks can be deleted.
-
 Setup, top-up credit, external usage summary, and internal `/api/rc-lookup` are now routed through modular controllers. Duplicate business route implementations were removed from `server.js`; the remaining verification work is full runtime and authenticated testing, plus the separate migration/operations improvements.
-
 Final conversion verification: a live server test run completed with 3 passed, 5 skipped, and 0 failed. Live route checks returned liveness 200, expected readiness 503 without database availability, and 401 for protected dashboard/profile/external-usage/internal-lookup requests. The server remained alive and shut down gracefully.
-
 The final prerequisite audit found no process-level database, Redis, session-secret, or test-admin credentials, and the Docker daemon is unavailable. This is why the authenticated and Redis/provider integration cases remain skipped; they were not falsely reported as passing.
-
 Redis testing documentation was added in `REDIS_LOCAL_TESTING.md`, including Docker Desktop commands, port verification, `.env` settings, startup confirmation, and the distinction between Redis availability and MySQL readiness.
-
 Redis was subsequently enabled locally in Docker (`rc-lorryinfo-redis`, `redis:7-alpine`); TCP 6379 and `redis-cli ping` (`PONG`) were verified. A project startup with `REDIS_URL` logged the BullMQ worker as enabled. The supplied admin credentials were tested without persistence and returned HTTP 401, so the five authenticated suites remain skipped until that account is present and active in the configured MySQL database.
-
 Added a Git-ignored `.env.test` with the supplied local test settings and automatic loading in `test/api.test.js`. This removes the need to export credentials in every shell, but it does not create the admin account; the configured database must contain an active matching account before authenticated tests can run.
-
 Added Redis distributed single-flight protection for external RC queue misses. The lock owner creates one BullMQ job; concurrent callers wait for the MySQL cache or receive a bounded queued response. A Redis-enabled three-request test for `HR05BM5363` confirmed all three responses came from `_cache.source: mysql`; no paid live-call assertion was made because the registration was already cached.
-
 Five concurrent `HR02AH0041` requests were tested. One first-run request exposed an incorrect BullMQ v6 completion API call; it was fixed to use `job.waitUntilFinished(queueEvents, timeout)`. The follow-up run returned four cache-hit 200 responses and one quota-protecting 429. See `RC_CONCURRENT_USER_GUIDE.md` for the reusable five-user test procedure.
-
 For fresh `UK17W2900`, five concurrent requests returned the same successful provider order ID and one cache row. The usage rows initially misclassified four joined responses as `way2api`; `external-lookup.controller.js` now records joined cache results as `mysql`/`cache_hit=1`. Historical usage rows remain unchanged for audit integrity.
-
 Fixed a process-crashing dispatch bug in `src/routes/system.routes.js`: handled health requests now return `true` to prevent the legacy handler from writing a second response. Live checks confirmed liveness 200, expected readiness 503 without database availability, and external registration validation 400 while the server stayed alive.
-
 External gateway usage rows now receive the vehicle registration, source (`mysql` or `way2api`), HTTP status, and cache-hit flag after the lookup completes. Existing rows created before this correction may still have NULL vehicle/source/status fields and cannot be reliably reconstructed.
-
 Verification: `node --check server.js` and `node --check app.js` passed; the verified local Node process was restarted for port 4173. Browser end-to-end Postman-to-dashboard verification remains pending.
 - Top-up package edit now uses a guarded capture-phase form handler, sends the package ID plus all editable fields, reports failures, and reloads the Plan Management list after a successful update. The CRUD test now verifies the full PATCH payload, not just package creation.
 - Plan Management now shows deactivation controls for plans and top-up packages. Existing top-up packages are checked by ID before update so unchanged edits no longer appear as missing records.
@@ -350,10 +238,97 @@ Verification: `node --check server.js` and `node --check app.js` passed; the ver
 - Top-up CRUD tests now cover all form fields on create/edit and verify deactivation plus persisted inactive status; the manual test case documents invalid-field and duplicate-name checks.
 - Full local checks on 2026-09-25: all JavaScript syntax checks and diff checks passed; npm test had 3 passed, 5 skipped, 0 failed; unauthenticated/auth contract and external validation passed; authenticated CRUD tests remain skipped without test credentials; main local page routes returned HTTP 200.
 # User guide page — 2026-10-01
-
 Added the authenticated shared-shell `/user-guide` route and Vehicle Services menu entry. The page explains application search, MySQL cache-first behavior, Redis/BullMQ single-flight concurrency, API Usage source interpretation, API keys, quotas/top-ups, errors, and local testing. `node --check app.js`, `node --check server.js`, and `git diff --check` passed. Browser navigation and authenticated visual verification remain pending; no server restart was performed for this documentation/UI-only update.
-
 # Way2API RC Lite endpoint — 2026-10-06
-
 Way2API internal and queued RC requests now use `POST /api/v1/rc/lite` with the existing Bearer authentication and `rc_number` body. Response normalization, charge-aware retries, and cache behavior remain unchanged. Syntax, diff, and live server checks were performed after the update.
 The shared top bar now shows the configured default provider next to the current-day API-call count. Static client update; no server restart is required. Browser verification should confirm the label after authenticated dashboard refresh.
+Screenshot mockup update — 2026-10-13: normalized five newly supplied files under `Screenshot/assets/` and wired them into the case study. The hero now shows the XP Desk dashboard across four devices; the evidence area uses dashboard, PUCC monitoring, vehicle details, and insurance expiry mockups.
+Product evidence polish — 2026-10-13: adjusted the Insurance Expiry evidence card to match the Vehicle Details card’s proportions, image spacing, border, shadow, and caption treatment.
+Product evidence alignment follow-up — 2026-10-13: top-aligned the evidence grid and constrained the generated Insurance Expiry card height so it no longer stretches into a large empty area beside Vehicle Details.
+Product evidence card correction — 2026-10-13: replaced the generated Insurance Expiry visual with a real `.screen` card matching the other evidence cards. Standardized the four titles in Camel Case and added clearer descriptions for Dashboard, PUCC Monitoring, Vehicle Details, and Insurance Expiry.
+Evidence positioning update — 2026-10-13: renamed the Evidence at a Glance section to Verified Delivery Evidence and clarified that its provider, test, cache, and concurrency figures validate technical capability rather than ROI or end-user productivity.
+Public case-study wording update — 2026-10-13: removed named provider vendors from the public evidence and solution copy. The case study now describes vehicle API integrations and third-party vehicle data sources, avoiding an unverified claim of direct government Parivahan integration. Visible evidence and solution titles were standardized in Camel Case.
+Evidence layout update — 2026-10-13: widened the Verified Delivery Evidence heading and description to use the full content width, keeping the heading on one line at desktop widths while allowing normal wrapping on smaller screens.
+Case-study narrative audit — 2026-10-13: removed named providers and database/queue implementation terms from the public narrative. The solution now explains a local-first data cache, third-party vehicle-data sources, and scalable background coordination. Replaced detailed ROI/time/efficiency formulas with concise pilot measurement guidance.
+Case-study vendor-neutral audit follow-up — 2026-10-13: removed remaining vendor and implementation names from the hero, solution, business value, and next-phase copy. Public text now consistently uses vehicle-data sources, local records, and background coordination language.
+Case-study navigation layout — 2026-10-13: constrained the navigation content to the same centered 1160-pixel container as the page body while retaining the full-width navigation background.
+Case-study navigation correction — 2026-10-13: constrained the entire visible navigation bar, not only its inner content, to the centered page container and added a contained rounded lower edge.
+Solution section layout — 2026-10-13: widened the third Solution section heading and description to the full content width so the main heading stays on one line at desktop widths, with responsive wrapping on mobile.
+Architecture visual wording — 2026-10-13: replaced implementation-specific labels in the architecture visual with Local Data Cache, Vehicle Data Source, and coordinated-request wording. The HTML now uses the updated SVG directly instead of the older PNG export.
+SVG delivery fix — 2026-10-13: added the SVG MIME type to the local server, restarted the verified workspace process on port 4173, and confirmed the case-study page returns 200 and the architecture SVG returns `image/svg+xml`.
+Architecture visual refinement — 2026-10-13: removed the extra coordinated-request sentence from the bottom of the architecture graphic because it was not required for the business-facing case study.
+Architecture source label refinement — 2026-10-13: clarified the vehicle-data node as “Vahan Data / Third-Party Lookup,” while avoiding a stronger claim about a direct government integration than the project evidence supports.
+Architecture source label final wording — 2026-10-13: changed the vehicle-data node to “Vahan Data And Third-Party Lookup” per the requested case-study terminology.
+Architecture visual spacing — 2026-10-13: reduced the SVG canvas padding, tightened the node layout, and reduced the long source label font size so the diagram uses the available card space without clipping.
+Architecture visual vertical balance — 2026-10-13: shortened the SVG canvas height to remove the oversized bottom whitespace while preserving balanced title space above the flow.
+On 2026-12-17, Way2API vehicle calls were made endpoint-configurable. The default is `/rc/verify`, with `/rc/lite` available by setting `app_settings.way2apiRcEndpoint` to `/rc/lite`. The new endpoint uses the same `rc_number` request and compatible top-level response contract, so existing cache and response handling remain unchanged. No live provider call or server restart was verified in this update.
+On 2026-12-17, modernized the login presentation with a generated wide vehicle-road background, readability overlay, responsive glass card, and updated input/button styling. The background is stored in `login-background.png`; existing `loginBackgroundImageUrl` settings remain supported. No server restart was required for the static asset update; HTTP verification was performed.
+Follow-up on 2026-12-17: the login background was initially hidden because the public black gradient settings created an opaque background layer and the browser retained the old login.js. The login page now keeps the generated image visible, and the script URL is versioned for refresh. App-browser visual verification passed; no server restart was required.
+On 2026-12-17, the login page was redesigned as a responsive XPDesk two-panel layout. Added `xpdesk-logo.svg`, a branded vehicle-intelligence panel, modern form controls, responsive mobile stacking, and a security note. The new logo is vector-based for sharp rendering at all sizes. Desktop and mobile browser checks passed.
+On 2026-12-17, implemented password reset. Login now links to a reset-email form and a token-based new-password form. Tokens are random, stored only as SHA-256 hashes, expire after 30 minutes, and are deleted after successful use. Nodemailer uses the existing SMTP settings. Browser verification confirmed the reset form opens; no real reset email was sent during verification.
+On 2026-12-17, added “Remember me for today” to login. The checkbox sends `rememberMe=1`; the server then uses a 24-hour signed session cookie, while unselected login keeps the existing session TTL. The control is visible in the live browser and syntax checks passed.
+On 2026-12-17, began the Bootstrap UI modernization in Phase 1. Installed Bootstrap 5.3.9 locally, copied its compiled assets to `vendor/bootstrap/`, linked them through the shared `index.html`, and added `bootstrap-theme.css` for the existing dashboard/card/table surfaces. This is a styling foundation; page-specific pagination logic still needs the next phase. Static HTTP and syntax checks passed. Restarting the verified server cleared the authenticated Chrome session, so no post-restart authenticated browser claim is made.
+Follow-up on 2026-12-17: removed the temporary `ui-modernization.js` pagination override after review found it could conflict with the app’s existing duplicate render functions. Bootstrap 5.3.9 and `bootstrap-theme.css` remain in place. The next implementation step is to consolidate the underlying Usage and records renderers before changing pagination behavior.
+Follow-up on 2026-12-17: corrected the Bootstrap modernization cascade. The legacy inline styles were overriding the first theme link, so the visible dashboard change was minimal. `bootstrap-theme.css` is now loaded after the inline styles and includes explicit sidebar, header, card, table, pagination, and spacing changes. The user must sign in again after the verified restart before authenticated browser verification can continue.
+On 2026-12-17, implemented the next UI modernization stage: the shared sidebar now uses Bootstrap offcanvas behavior on mobile, Saved Vehicles and expiry tables use one numbered-pagination renderer, and Saved Vehicles selections persist across page navigation. Bootstrap badges/actions now style status, provider, and row actions. Syntax and diff checks passed; port 4173 remains listening and was not restarted. Authenticated browser interaction has not yet been verified after this update.
+On 2026-12-17, updated `shared-layout.js` to compose the API-key detail route from the current responsive sidebar markup, include Bootstrap CSS/JS and the mobile navigation toggle, and load the shared theme after inline application styles. Generated HTML checks and JavaScript syntax checks passed. Chrome confirms the refreshed dashboard is rendered; the detail route has not yet been browser-verified. No server restart was performed and the existing port-4173 process remained running.
+On 2026-12-17, added `usage-table.js` as the Usage recent-request renderer. It supports search across all displayed metadata, sorting across all nine visible columns, selectable page sizes, Bootstrap pagination, and status/source badges. `index.html` loads it after `app.js`; narrow screens retain horizontal table access and a wrapping pagination toolbar. Syntax, generated-shell, diff, HTTP 200, and live port checks passed. Authenticated browser interaction remains pending; the app server was not restarted.
+On 2026-12-17, adjusted the Saved Vehicles table styling to prevent the select-all label from overlapping the Registration header, keep View/Delete buttons fully readable, and provide a contained horizontal scroll on mobile. The issue was observed in the authenticated browser; verification after the fix is pending. No restart.
+On 2026-12-17, added final-cascade Bootstrap pagination rules so table page links render as compact, readable buttons instead of the legacy full-gradient button style. Covers active, disabled, hover, and focus states across records, expiry, and API Usage tables. Browser verification is pending; no server restart.
+On 2026-12-17, completed the Plan Management overview: active pricing cards now render from the existing plan request alongside the management table, replacing the persistent Loading plans message. Card grid adjusts from three columns to two and one at smaller widths; the table can scroll horizontally on mobile. Browser verification is pending; no server restart.
+On 2026-12-17, removed the stale `syncUsageColumns` polling script from `index.html`, eliminating its duplicate replacement of the recent-hit table. Verified in authenticated Chrome: 25-row page size changed 84 requests from 9 pages to 4, page 2 displayed different records, and sorting by Vehicle reordered the rows. No server restart.
+On 2026-12-17, aligned vehicle-service table View actions with the Saved Vehicles outline style and reserved enough width for the action column. This removes the inherited blue global button fill. Browser verification is pending; no restart.
+On 2026-12-17, corrected mobile sidebar stacking: Bootstrap offcanvas is now above its backdrop, so visible navigation links can receive taps. The layering defect was reproduced on a narrow Chrome window; live link retest is pending. No server restart.
+On 2026-12-17, added a shared mobile nav click handler that hides the responsive Bootstrap offcanvas when a page link is selected. The handler is loaded in the main shell and API key detail shell; it was added after reproducing that the menu remained open during in-page route changes. Live browser retest is pending; no restart.
+On 2026-12-17, corrected API Usage at phone width: the recent request table now has readable field widths and horizontal swipe scrolling inside the table card, rather than squeezing all nine columns to the viewport. Browser verification is pending; no restart.
+UI modernization verification update — 2026-12-17: the mobile table fix had been placed before later legacy CSS, which overrode it. The responsive Usage table and neutral page controls are now the final rules in `index.html`; authenticated Chrome at 545px confirms readable vehicle, endpoint, status, source, and device columns with horizontal scrolling to the remaining fields. Dashboard sidebar navigation, dashboard data, metric/chart surfaces, recent records, and subscription cards were visually confirmed; Plan Management cards populate, and Usage has 84 requests with functioning search/sort/page-size/page navigation (25 rows/page produced 4 pages, and page 2 showed different rows). Saved Vehicles and service View actions were checked in desktop Chrome; mobile offcanvas navigation was checked selecting Dashboard and confirming the dashboard contents appeared. Static checks: `node --check` for app.js, usage-table.js, plans-ui.js, mobile-navigation.js, shared-layout.js and `git diff --check` passed. Local server assets returned HTTP 200; port 4173 remained listening under PID 30392, with no restart. Admin Users, Audit Log, API Keys, PUCC, Insurance, Fitness, and Settings still need a visual browser audit; no physical-device matrix was run.
+HTML structure correction — 2026-12-17: moved every application `<style>` block that had been appended after `</body>` back inside the document head. Checks confirmed zero style blocks inside the body or after `</body>`, Bootstrap CSS and the final Usage responsive rule are in the head, HTTP 200, and the existing 4173 listener remained PID 30392. Chrome refreshed the authenticated dashboard after the move; dashboard content remains rendered.
+Goal continuation paused — 2026-12-17: rechecked the source and runtime before honoring the pause. The full visual audit for Admin Users, Audit Log, API Keys, vehicle services, and Settings remains incomplete. Existing workspace styling/Bootstrap changes are retained; no server restart occurred. `index.html` was served with HTTP 200, Bootstrap and final mobile override in head, no misplaced style elements; PID 30392 remained the port-4173 listener. Syntax and diff checks passed.
+UI modernization continuation — 2026-12-17: Fixed malformed inline style markup in index.html. Two missing style closers had caused later page styling to be swallowed by a single style element; all 47 style blocks now have matching tags inside the document head, and one Bootstrap 5.3.9 theme stylesheet is linked after the inline styles. This explains why several earlier visual changes were inconsistent. Added Bootstrap-style pagination and search to Audit Log, Admin Users, and API Keys (10 rows per page); the Dashboard uses summary cards, compliance/activity charts, responsive navigation, and a recent-records table. Authenticated Chrome confirmed the Dashboard visually, Audit Log page 2 changes the displayed events, and searching GT1120 returns exactly one matching event. Admin Users and API Keys were inspected before the new pagination code (19 and 16 rows respectively); their post-change browser verification remains pending. Static JavaScript syntax and git diff checks passed. Port 4173 remained on verified workspace PID 30392; no server restart was performed or claimed. Remaining: verify Admin Users/API Keys search and pagination in the browser, continue the remaining-page visual audit, and confirm responsive layout after the CSS markup repair.
+UI modernization browser verification — 2026-12-17: After the style-tag repair and table additions, authenticated Chrome confirmed Admin Users displays ten of 19 accounts across two pages and filtering for Ramesh returns two accounts. API Keys displays ten of 16 keys across two pages and filtering for Test4 returns one key. Audit Log still shows ten of 200 events per page, page 2 displays different events, and GT1120 search returns one match. Dashboard remained open at handoff. Static syntax checks and git diff --check passed; the existing port-4173 workspace listener was PID 30392 and no restart was performed. Narrow-screen checks after the style repair remain outstanding; prior Usage/mobile-navigation checks are recorded above.
+UI modernization continuation — 2026-12-17: Added search plus Bootstrap pagination to API Activity and to both Plan Management tables. Chrome verified API Activity search control and 16 rows across two pages; Plan Management showed 10 of 19 plans and 10 of 20 top-up packages, and page 2 of each displayed distinct later rows. Versioned app.js, theme, and Test Status assets so the browser fetches current files. Test Status keeps its existing detailed QA evidence and gained a cleaner responsive visual treatment; the evidence reports 3 passing, 5 skipped, 0 automated failures, a demonstrated 3,000-request cache concurrency level, and 396 connection refusals in the 5,000-request run. Syntax checks (`node --check app.js`, `node --check test-status.js`) and `git diff --check` passed; no `npm test` run. Workspace port 4173 remained listening as PID 30392 and returned HTTP 200 for the app and versioned JS; no restart was performed. Search filtering for the two Plan tables and fresh 545px checks for all audited routes remain outstanding. No user data was modified.
+UI modernization continuation — 2026-12-17: Authenticated browser verification now covers responsive Test Status route rendering (including direct reload, sidebar navigation, Back/Forward with matching content), 545px Dashboard, Admin Users, Settings, Usage and Test Status layouts, and desktop Dashboard, API Docs, Search Vehicle, service tables, Saved Vehicles, Usage, Plans and Test Status. The previously blank Test Status sidebar route was caused by pushState not emitting hashchange; app.js now emits `app:routechange`, and test-status.js rerenders on that event and popstate. Admin Users settled at 19 rows/two pages; API Activity 16/two pages; Plans 19/two pages; top-up packages 20/two pages. Plan search “Starter” and top-up search “500 calls” each returned one result. No user records were changed. `node --check app.js`, `node --check test-status.js`, `git diff --check`, and HTTP 200 checks for the app and versioned assets passed. Port 4173 is still served by verified PID 30392; no restart. Full route-by-route responsive/accessibility verification and physical-device checks remain outstanding.
+UI action contrast correction — 2026-12-17: fixed low-contrast Admin Users and API Keys row actions caused by legacy global gradients overriding Bootstrap outline button text colors. Added final scoped overrides for white text on blue/green/red solid fills and clear hover/focus states. Icon-only edit/view/delete actions retain aria-label and title descriptions. Chrome reload shows the authenticated Admin Users page; computed style/color sampling and visual check of the final button paint remain to be completed. No user data changed; no restart.
+UI action contrast browser check — 2026-12-17: Chrome confirmed readable white-on-blue/green actions on Admin Users and blue edit/red deactivate icons on Plan Management package rows; applies through the shared icon-action style to plan rows as well. The Admin Users page showed 19 accounts. App/theme/app.js returned HTTP 200 and static checks passed; port 4173 remained PID 30392 with no restart.
+UI action accessibility update — 2026-12-17: made plan and top-up edit/deactivate icons announce their action via aria-label/title, and consolidated Bootstrap action contrast rules to prevent legacy gradient text collisions. Moved Test Status/API docs/Settings enhancement scripts back inside body (they had been after `</body>`). Browser verified visible Admin Users high-contrast Edit/Activate actions and Plan Management blue edit/red deactivate icons after reload; 19 admins and 19 plans/20 top-ups were loaded. `node --check app.js`, `git diff --check` passed. No records changed; no server restart.
+UI action CSS boundary repair — 2026-12-17: moved the final action palette into the preceding head style element after Chrome exposed it as visible raw CSS text. Narrow Chrome reload confirms the stray text is gone and Saved Vehicles still renders at phone width. Style elements balance 50/50; app HTTP 200; `node --check app.js` and `git diff --check` passed;
+UI action/mobile table follow-up — 2026-12-17: final head CSS now overrides older Saved Vehicles/service action dimensions and colors; View/Delete use inline SVG magnifier/trash icons with accessible labels, avoiding reliance on system fonts. Narrow Chrome confirmed horizontal swipe reveals full-size readable actions and pagination stays in view. No raw CSS text after reload; style tag balance checked. Syntax and diff checks passed. No restart.
+
+Responsive service-table verification — 2026-12-17: authenticated narrow Chrome verified PUCC Monitoring renders its filters, status badges, horizontal table scroller, and numbered pagination. Scrolling the table horizontally reveals a consistent blue magnifier View action while pagination remains visible beneath the table. No row action was clicked and no data changed. `node --check app.js` and `git diff --check` passed; local app server was not restarted.
+
+Modernization resumed — 2026-12-17: continued the responsive route audit. At a narrow Chrome viewport, PUCC Monitoring loaded saved vehicle records, status filters, a horizontal table scroller, and two-page pagination; scrolling right revealed a consistent, readable SVG magnifier action. API Keys stacked its creation form and presented 16 rows over two pages in a horizontally scrollable table; current records were suspended, so active-key row actions were not available to inspect. Audit Log loaded 200 events over 20 pages with the search and summary controls readable at phone width; the wide table is horizontally scrollable. Mobile offcanvas navigation opens and closes, but Audit Log/Settings links were below the visible bottom and the attempted scroll did not make them reachable; this remains an unresolved mobile-menu concern. No records or API keys were changed. Browser checks are live-render evidence, not a physical-device check.
+
+Responsive navigation repair — 2026-12-17: fixed the mobile offcanvas drawer being forced to 100% width by legacy `!important` rules. The drawer now uses a 300px/86vw maximum width, full dynamic viewport height, and independent vertical scrolling. Authenticated narrow Chrome verified a ~286px drawer; scrolling exposed lower links including Audit Log, Settings, and User Guide. Selecting Settings closed the drawer and rendered the Settings content. During this fix, trailing style blocks after `</html>` were moved into the document head. HTML structure checks confirmed one opening/closing html tag, 53 balanced style blocks before `</head>`, no style after `</html>`, and scripts within body. No records changed and no restart was performed.
+
+Markup audit correction — 2026-12-17: a follow-up structural check found two action-style blocks still after `</body>` despite being before `</html>`. Moved both into the end of `<head>` after the legacy rules. Current `index.html` has 53 opening/53 closing style tags, all 53 are in head, none in body or after body, and one matching html element pair. Narrow authenticated Chrome reloaded Settings successfully with its content visible and no raw CSS text. This corrects the placement claim in the immediately preceding navigation entry. No restart.
+
+API key detail modernization — 2026-12-17: corrected the standalone `/plan/:keyId` request-history renderer. The expanded 14-column header now retains accessible sort buttons; history search resets to page 1; latest 100 entries paginate ten per page with numbered Bootstrap controls and a showing/matching/total count. Summary cards use a compact two-column mobile grid and differentiated color surfaces. The shared-layout source now versions the detail CSS/JS URLs for its next process load. Chrome verified key #2 displays 54 recent rows across six pages; page 2 shows rows 11–20, sorting by Vehicle changes order and returns to page 1, and searching `UP16FA0981` yields two matching rows. At phone width, metric cards display two columns and request history scrolls horizontally with pagination visible; desktop width also rendered the full request-history table. Browser required a hard refresh to bypass its earlier cached standalone JS. Running server PID 30392 was not restarted; its in-memory shared-layout module still holds pre-versioned URLs, so other browsers with the prior cached asset may need cache expiry/hard refresh. No records or API keys were changed.
+
+Table action contrast follow-up (2026-12-17): corrected the late CSS override that made Admin Users edit/activation icons and labels blend into solid button backgrounds. Admin actions now use blue edit, green activate, and red deactivate icons with `aria-label` and title text; fixed the toggle's serialized active state to match the event handler. Plan and top-up row edit/deactivate actions and API-key regenerate/suspend/revoke actions now use accessible SVG icons. Verified in authenticated Chrome that Admin Users actions render clearly, plan and package action icons are visible, and a plan edit icon opens the populated editor; closed it without saving. `node --check app.js`, `git diff --check`, and HTTP 200 for versioned app/theme assets passed. Current API-key rows are suspended, so active-key actions could not be visually checked in the browser. No data changed. Port 4173 remained PID 30392; no restart.
+
+Responsive service audit — 2026-12-17: at 545×818 Chrome, Insurance Expiry and Fitness & Tax both showed clear headings, stacked search/date/status controls, horizontally scrollable record tables with reachable View actions, and pagination below the table. Switching from the bottom/right of Insurance to Fitness retained the previous scroll offsets. Added `resetWorkspaceScroll` to reset vertical and table horizontal scroll on sidebar route clicks, Back/Forward, hash navigation, and `pageshow` after a direct load/reload; `index.html` requests the updated app bundle. Syntax and diff checks passed; bundle HTTP status was 200. The new reset and full direct-navigation/reload/sidebar/back/forward sequence remain unverified in the browser because user input was detected during refresh; fresh Chrome state shows a vehicle-detail modal on Insurance. No restart; port 4173 is PID 30392. No data changed.
+
+Settings UX continuation — 2026-12-17: improved Settings tabs for mobile and keyboard/screen-reader use. Tabs now expose tablist/tab/tabpanel roles, arrow/Home/End navigation, roving focus, and synchronized aria-selected state. Clicking original or late-added settings sections updates the persisted selected index; a previously selected late-added section restores after it is added. The narrow-screen strip scrolls horizontally. Bumped the enhancement-script URL. Syntax checks for app.js and settings-enhancements.js, diff check, and HTTP 200 checks for versioned assets passed. Browser behavior after this change is pending because the user was actively using Chrome. No settings or other data changed. Port 4173 PID 30392; no restart.
+
+UI modernization follow-up — 2026-12-17: incorporated code-review findings. Late Settings tabs now use the shared activation path, preserving panel visibility, ARIA selection, keyboard focus, and stable heading-key persistence. Usage activity search now resets to page one. Main shell mobile/tablet navigation keeps the offcanvas menu available below 992px, reserves header space for search at phone widths, and updates the toggle's `aria-expanded` state from Bootstrap drawer events. Key-detail quota forms now declare submit actions explicitly; the shared detail shell uses current versioned theme, navigation, and detail assets. `node --check app.js`, `node --check settings-enhancements.js`, `node --check mobile-navigation.js`, `node --check key-details.js`, and `node --check shared-layout.js` passed; `git diff --check` passed; app and versioned main assets returned HTTP 200. Browser visual/interaction checks remain pending because the user is using Chrome; no server restart, no records/settings changed. Port 4173 PID 30392.
+
+UI modernization continuation — 2026-12-17: removed legacy 600px/800px sidebar mode changes and 190px/220px shell width overrides that conflicted with Bootstrap's single offcanvas breakpoint. Corrected an extra closing `</style>` in the head and tightened phone/tablet header, search, hero, and table-wrapper layout. Added shared range, page-size (10/25/50), and accessible numbered navigation controls to Saved Vehicles, service pages, API Activity, Audit Log, Admin Users, API Keys, and injected Plan Management tables. Removed the duplicate Usage search input listener. Updated app/theme/mobile/detail asset versions and synchronized mobile toggle state on Bootstrap show/hide transitions. `node --check` passed for app.js, Settings/navigation/key-detail/shared-layout/Usage/Plans scripts and `git diff --check` passed. Structural check: one html pair, 54 balanced style blocks, none outside head. HTTP HEAD returned 200 for root and every changed versioned app/theme/mobile/settings/usage/plans/key-detail asset. The computer-use screenshot showed the Codex desktop surface despite the XP Desk window title, so visual browser checks remain unverified and no browser input was sent. No restart and no user records/settings modified; port 4173 remains PID 30392.
+
+## Responsive shell and pagination follow-up — 2026-12-17
+Corrected the desktop content shell width so it fills the available space next to the shared 220px sidebar, and fixed mobile navigation dismissal by routing close actions through the Bootstrap offcanvas toggle instead of calling the dismiss handler on a non-`.offcanvas.show` element. Sidebar route links now use the shared `data-mobile-nav-close` behavior, and the mobile navigation assets were versioned. The browser session previously showed Plans with 19 of 19 records after selecting 25 rows per page, Top-up packages independently at 10 of 20, and a 545px mobile layout with a scrollable navigation drawer. During this verification turn the CUA bridge returned empty snapshots for interactions; therefore the latest dismissal change is not confirmed in browser. `node --check` passed for app.js, mobile-navigation.js, settings-enhancements.js, key-details.js, shared-layout.js, usage-table.js, and plans-ui.js; `git diff --check` passed; `HEAD /` returned HTTP 200. Port 4173 is still listening under PID 30392; no restart or data changes. Remaining work: verify the refreshed drawer closes and route content changes in Chrome, then continue the route-wide responsive and pagination audit; see PROJECT_PROFILE.md.
+
+## Shared table controls and document identity — 2026-12-17
+Removed stale Previous/Next event handlers for Saved Vehicles and vehicle-service pages; those renderers use the common Bootstrap pagination controls. Hardened the common pagination renderer with bounded current-page state, empty-result range handling, per-table accessible names for row sizing/navigation, labeled page buttons, and a polite live range announcement. Set the application document title to XP Desk | Vehicle Operations. Versioned the changed app/theme and generated key-detail theme links. `node --check` passed for app.js, mobile-navigation.js, shared-layout.js, usage-table.js, plans-ui.js, settings-enhancements.js, and key-details.js; `git diff --check` passed; existing `npm test` suite passed all 11 tests; root HTTP HEAD returned 200; PID 30392 remains the listener on 4173, no restart. Authenticated Chrome AX snapshot confirmed Dashboard content and the shared shell. Attempts to navigate/render Saved Vehicles through the browser bridge returned empty snapshots, so its live paginator interaction and the new per-page accessibility remain unverified. Continue the app-wide visual and route audit; no data changed.
+Saved Vehicles and vehicle-service pagination containers no longer ship dead legacy buttons or an initial flash of obsolete pager labels; the shared renderer fills the labeled empty container after the record request resolves. Index theme cache version advanced to modernization-11. `node --check app.js` and `git diff --check` passed; live browser verification remains blocked by intermittent empty snapshots after route navigation, while the authenticated Dashboard AX snapshot is verified. No restart or record changes.
+Route verification follow-up — authenticated Chrome AX snapshots confirmed Saved Vehicles and PUCC Monitoring show their respective page headings, real 16-record datasets, 10-row ranges, 10/25/50 row selectors, and named two-page Bootstrap pagination. API Keys count/search toolbar has been moved above the table and index cache version is modernization-12; route snapshot was empty during this turn, so rendered placement remains unverified. `node --check app.js` and `git diff --check` pass; existing 11-test suite passed immediately before this last markup-only adjustment. PID 30392 still serves port 4173; no restart/data mutation.
+App route audit — 2026-12-17: authenticated Chrome AX snapshots verified the updated API Keys layout (count/search toolbar appears before the results table, 17 rows across two pages, row-size selector present) and Admin Users (count/search toolbar before table, 20 rows across two pages). Opening an existing admin edit form showed labeled name/email/phone/role/password fields and the Save Admin action; it was closed without saving. Saved Vehicles and PUCC Monitoring were verified in the preceding audit entry. No data changed. Direct route checks used hash/clean-route entries but did not complete reload and Back/Forward verification for every route. Server PID 30392 still owns port 4173; no restart.
+Routing/pagination audit correction — 2026-12-17: a fresh source inspection found the obsolete Saved Vehicles/service Previous/Next listeners had remained in app.js despite removal of those markup controls. Removed the orphan listeners. The shared Bootstrap pager is now the only paging path for these tables. Syntax/diff and route verification are being rerun this pass; no server restart or data change.
+Plan table toolbar correction — 2026-12-17: live Plan Management showed populated rows while both table toolbars remained “Loading…”, and their page-size labels were generic. `installManagedPagination` now updates each filtered count and supplies named pagination labels for Plans and Top-up Packages. Removed orphan Saved Vehicles/service pager listeners in the same route audit. Main bundle cache version advanced to modernization-10. Syntax/diff and browser verification pending for this update; no server restart or data change.
+Cross-route visual/accessibility audit — 2026-12-17: live authenticated Chrome verified Plan Management shows 20 plans and Top-up Package Management 21 packages with named 10/25/50-row pagers; API Usage shows current KPI cards, usage rows, and 84 recent hits over nine pages; Audit Log shows 200 events over 20 pages; Settings tabs correctly switch selection/panel to API setup; API Documentation renders its quick-start panel; Test Status renders the QA summary and report tables. The Plan/top-up managed-table renderer was corrected to replace stale “Loading…” with filtered counts and descriptive paginator names. Saved Vehicles and PUCC service live content were verified in the previous route audit. `node --check` passed for app.js, mobile-navigation.js, settings-enhancements.js, plans-ui.js, usage-table.js, and shared-layout.js; `git diff --check` passed; all 11 existing tests passed. Direct route content and sidebar navigation are verified for several routes; full reload plus browser Back/Forward for every route, mobile visual recheck, and key-detail route remain pending. Port 4173 listener is PID 30392; no restart or business data changes.
+Standalone key detail verification — 2026-12-17: direct authenticated Chrome load of `/plan/2?ui=10` showed the shared XP Desk sidebar/header/account controls and Test2 key detail content, including quota cards, plan/top-up actions, monthly history, bills, request-history search/export controls, 54 requests over six pages, and the named paginator. No action was submitted and no data changed. This closes the earlier outstanding detail-page rendering check; mobile width and reload/Back/Forward sequence on this route remain to be verified. No restart.
+Responsive completion pass — 2026-12-17: authenticated Chrome at 390×844 verified standalone key detail and Plan Management render without horizontal document overflow (document width 375px inside a 390px viewport). Mobile navigation opens an accessible “Main navigation” dialog; selecting Plan Management closes it and loads the plans heading and pricing/table content. Reload preserved the correct Plans content; browser Back returned to Test2 key detail and Forward returned to Plans with corresponding content visible. Restored default Chrome viewport. `npm test`: all 11 tests passed; `git diff --check` passed. No business data changed. Port 4173 was not restarted; previous verified listener PID 30392. Outstanding: responsive and route behavior were spot-checked on key/detail and Plans, not exhaustively re-run for every route after final source edits; no physical-device testing. No server restart verification beyond prior listener check.
+
+Full modernization audit — 2026-12-17: authenticated Chrome sidebar navigation verified all 15 destinations at 390×844 and 1440×900. Each destination showed its matching visible heading; none caused document-level horizontal overflow. At phone width, Settings tabs scroll within their tab strip and data tables keep overflow inside their own scrollers. Bootstrap stylesheet resolved from the local `/vendor/bootstrap/bootstrap.min.css`; Chrome captured no console errors during the route sweep. Pagination changed the range or visible rows on Saved Vehicles, PUCC, Insurance, Fitness, API Activity, Admin Users, API Keys, API Usage (84 requests across nine pages), Audit Log (200 events), Plans, and Top-up Packages. Button contrast inspection on Admin Users confirmed accessible edit/activate controls with inline SVG and legible foreground/background colors. Desktop Chrome is restored to its default viewport with the Dashboard visible. No forms were saved and no business data changed. All 11 existing tests passed in the current implementation state; server PID 30392 remains on 4173 and was not restarted. Still outstanding: dedicated physical-device testing and exhaustive reload/back/forward sequences on every route; these are beyond the representative key-detail/Plans reload-history check.
+Bootstrap version check — 2026-12-17: the project’s installed npm package and vendored CSS/JS are v5.3.9. The official Bootstrap releases page lists v5.3.9 as the latest release; the Bootstrap 6 line is still alpha. No package change or server restart was needed.
+
+GitHub sync preparation — 2026-12-17: local `main` and `origin/main` were confirmed at the same commit. Way2API documentation now describes `/rc/verify` as the default, `/rc/lite` as the Settings option, and the `rc_number`-only body. Password reset links now use `PUBLIC_BASE_URL` (HTTPS required in production); reset-email delivery errors use the same generic response as unknown accounts. `.env.example` and `env.example` document the local URL. `node --check` passed for the changed auth/server/login/provider files; all 11 existing tests passed; `git diff --check` passed. No real credentials, `.env`, DB files, or screenshot/case-study assets are intended for upload. Source changes are being prepared on a review branch to keep the production-linked `main` untouched; no server restart.
